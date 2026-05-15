@@ -5,9 +5,12 @@ import com.rick1135.SpringSearch.dto.GupyResponseDTO;
 import com.rick1135.SpringSearch.model.Vaga;
 import com.rick1135.SpringSearch.repository.VagaRepository;
 import org.springframework.beans.factory.annotation.Value;
+import org.springframework.http.MediaType;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
+import org.springframework.web.client.RestClientResponseException;
+import org.springframework.web.client.UnknownContentTypeException;
 
 import java.time.LocalDateTime;
 
@@ -27,14 +30,19 @@ public class ScraperService {
             @Value("${gupy.search.job-name}") String jobName,
             @Value("${gupy.search.workplace-types}") String workplaceTypes,
             @Value("${gupy.search.state}") String state,
-            @Value("${gupy.search.limit}") int limit) {
+            @Value("${gupy.search.limit}") int limit,
+            @Value("${gupy.search.base-url}") String baseUrl) {
         this.vagaRepository = vagaRepository;
         this.telegramService = telegramService;
         this.jobName = jobName;
         this.workplaceTypes = workplaceTypes;
         this.state = state;
         this.limit = limit;
-        this.restClient = RestClient.create("https://portal.gupy.io/api/v1/jobs");
+        this.restClient = RestClient.builder()
+                .baseUrl(baseUrl)
+                .defaultHeader("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
+                .defaultHeader("Origin", "https://portal.gupy.io")
+                .build();
     }
 
     @Scheduled(
@@ -57,6 +65,7 @@ public class ScraperService {
 
                         return uriBuilder.build();
                     })
+                    .accept(MediaType.APPLICATION_JSON)
                     .retrieve()
                     .body(GupyResponseDTO.class);
 
@@ -65,6 +74,18 @@ public class ScraperService {
                     processarVaga(job);
                 }
             }
+        } catch (UnknownContentTypeException e) {
+            System.err.printf(
+                    "Erro ao buscar vagas: resposta em formato inesperado (%s). Trecho: %s%n",
+                    e.getContentType(),
+                    resumirResposta(e.getResponseBodyAsString())
+            );
+        } catch (RestClientResponseException e) {
+            System.err.printf(
+                    "Erro ao buscar vagas: HTTP %s. Trecho: %s%n",
+                    e.getStatusCode(),
+                    resumirResposta(e.getResponseBodyAsString())
+            );
         } catch (Exception e) {
             System.err.println("Erro ao buscar vagas: " + e.getMessage());
         }
@@ -110,5 +131,14 @@ public class ScraperService {
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
+    }
+
+    private String resumirResposta(String responseBody) {
+        if (responseBody == null || responseBody.isBlank()) {
+            return "sem corpo de resposta";
+        }
+
+        String normalized = responseBody.replaceAll("\\s+", " ").trim();
+        return normalized.length() <= 300 ? normalized : normalized.substring(0, 300) + "...";
     }
 }
