@@ -19,19 +19,22 @@ public class TelegramService {
                 .build();
     }
 
-    public void enviarMensagem(String mensagem) {
+    public boolean enviarMensagem(String mensagem) {
         try{
             this.restClient.post()
                     .uri(uriBuilder -> uriBuilder
                             .path("/sendMessage")
                             .queryParam("chat_id", this.chatId)
                             .queryParam("text", mensagem)
+                            .queryParam("parse_mode", "HTML")
                             .build())
                     .retrieve()
                     .toBodilessEntity();
             System.out.println("Vaga enviada no grupo no telegram");
+            return true;
         }catch(Exception e){
             System.out.println("Erro ao enviar mensagem: " + e.getMessage());
+            return false;
         }
     }
 }
