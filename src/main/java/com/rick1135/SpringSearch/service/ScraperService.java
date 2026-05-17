@@ -24,11 +24,13 @@ public class ScraperService {
     private final String workplaceTypes;
     private final String state;
     private final int limit;
+    private final List<String> blockedTitleTerms;
 
     public ScraperService(
             VagaRepository vagaRepository,
             TelegramService telegramService,
             @Value("${gupy.search.job-names}") List<String> jobNames,
+            @Value("${gupy.search.blocked-title-terms:}") List<String> blockedTitleTerms,
             @Value("${gupy.search.workplace-types}") String workplaceTypes,
             @Value("${gupy.search.state}") String state,
             @Value("${gupy.search.limit}") int limit,
@@ -36,6 +38,7 @@ public class ScraperService {
         this.vagaRepository = vagaRepository;
         this.telegramService = telegramService;
         this.jobNames = jobNames;
+        this.blockedTitleTerms = blockedTitleTerms;
         this.workplaceTypes = workplaceTypes;
         this.state = state;
         this.limit = limit;
@@ -116,6 +119,9 @@ public class ScraperService {
                     ? job.company().name()
                     : "Empresa nao informada";
             String titulo = job.name() != null ? job.name() : "Titulo nao informado";
+            if (tituloBloqueado(titulo)) {
+                return;
+            }
             String link = job.jobUrl() != null ? job.jobUrl() : "";
 
             String mensagem = String.format(
@@ -153,5 +159,15 @@ public class ScraperService {
 
         String normalized = responseBody.replaceAll("\\s+", " ").trim();
         return normalized.length() <= 300 ? normalized : normalized.substring(0, 300) + "...";
+    }
+
+    private boolean tituloBloqueado(String titulo) {
+        String tituloNormalizado = titulo.toLowerCase();
+
+        return blockedTitleTerms.stream()
+                .map(String::trim)
+                .filter(term -> !term.isBlank())
+                .map(String::toLowerCase)
+                .anyMatch(tituloNormalizado::contains);
     }
 }
