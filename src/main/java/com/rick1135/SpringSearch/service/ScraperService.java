@@ -115,9 +115,7 @@ public class ScraperService {
         String idVaga = String.valueOf(job.id());
 
         if (!vagaRepository.existsById(idVaga)) {
-            String empresa = job.company() != null && job.company().name() != null
-                    ? job.company().name()
-                    : "Empresa nao informada";
+            String empresa = obterNomeEmpresa(job);
             String titulo = job.name() != null ? job.name() : "Titulo nao informado";
             if (tituloBloqueado(titulo)) {
                 return;
@@ -150,6 +148,18 @@ public class ScraperService {
                 .replace("&", "&amp;")
                 .replace("<", "&lt;")
                 .replace(">", "&gt;");
+    }
+
+    private String obterNomeEmpresa(GupyJobDTO job) {
+        if (job.careerPageName() != null && !job.careerPageName().isBlank()) {
+            return job.careerPageName();
+        }
+
+        if (job.company() != null && job.company().name() != null && !job.company().name().isBlank()) {
+            return job.company().name();
+        }
+
+        return "Empresa nao informada";
     }
 
     private String resumirResposta(String responseBody) {

@@ -1,0 +1,33 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: springsearch-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-springsearch}
+      POSTGRES_USER: ${POSTGRES_USER:-springsearch}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-springsearch}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  app:
+    build: .
+    container_name: springsearch-app
+    env_file:
+      - .env
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/${POSTGRES_DB:-springsearch}
+      SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER:-springsearch}
+      SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD:-springsearch}
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+volumes:
+  postgres_data:

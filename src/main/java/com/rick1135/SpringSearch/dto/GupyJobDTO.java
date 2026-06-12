@@ -5,5 +5,6 @@ public record GupyJobDTO(
         String name,
         String jobUrl,
         String publishedDate,
+        String careerPageName,
         CompanyDTO company
 ) {}
